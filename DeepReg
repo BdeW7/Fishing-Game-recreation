@@ -1,0 +1,734 @@
+import random as rd
+
+
+#Class for Fish cards
+class FishCard:
+    def __init__(self, Name:str, Value:int, Difficulty:int, Size:str, Type:str, Static:str, Reveal:str, Catch:str, Eat:str, Depth:int):
+        #Name of Card
+        self.Name = Name
+        #Value for which it can be sold
+        self.Value=Value
+        #Difficulty to Catch
+        self.Difficulty=Difficulty
+        #Size of Fish (Visible from Top of Deck) 
+        self.Size=Size
+        #Type (Fair or Foul)
+        self.Type=Type
+        #Card Effects
+        self.Static=Static
+        self.Reveal=Reveal
+        self.Catch=Catch
+        self.Eat=Eat
+        #Depth that it can be found
+        self.Depth=Depth
+
+    def inspect(self):
+        print(self.Value, "   " + self.Name + "   ", self.Difficulty)
+        print()
+        if self.Static:
+            print(self.Static)
+        if self.Reveal:
+            print("REVEAL: "+self.Reveal)
+        if self.Catch:
+            print("CATCH: "+self.Catch)
+        if self.Eat:
+            print("EAT: "+self.Eat)
+        print()
+        print(self.Depth)
+
+
+#Class for Dice
+class Dice:
+    def __init__(self, Type:str, Value:int):
+        self.Type=Type
+
+        #Define Sides of dice
+        if Type=="Player":
+            self.Sides=[1,1,2,3]
+        elif Type=="Omen":
+            self.Sides = [1, 2, 3, 4]
+        elif Type=="Blue":
+            self.Sides=[0,0,1,2]
+        elif Type=="Green":
+            self.Sides=[1,1,2,3]
+        elif Type=="Red":
+            self.Sides=[2,2,3,3]
+        else:
+            raise ValueError("Invalid Dice Type: " + Type)
+
+        #Value, changed when rolled.
+        self.Value=Value
+
+    #Sorting order
+    def __lt__(self, other):
+        TypeValues = ["Blue", "Green", "Red", "Player", "Omen"]
+        TypeValue1 = TypeValues.index(self.Type)
+        TypeValue2 = TypeValues.index(other.Type)
+        if TypeValue1 == TypeValue2:
+            return self.Value<other.Value
+        else:
+            return TypeValue1<TypeValue2
+
+    #roll dice
+    def roll(self):
+        self.Value=rd.choice(self.Sides)
+
+    def inspect(self):
+        print(self.Type+" -", self.Value, ";")
+
+#Shoals (stacks of Fish cards)
+class Shoal:
+    def __init__(self, Cards:list):
+        for i in Cards:
+            if type(i) is not FishCard:
+                raise ValueError("Shoal must take list of Fishcards")
+        
+        self.Cards=Cards
+        #The top cards size is always visible
+        if self.Cards!=[]:
+            self.Top = self.Cards[0].Size
+        else:
+            self.Top = None
+
+        #sometimes the top card is Revealed, but by default is not
+        self.Revealed = None
+
+    #Reveal the top card of the Shoal
+    def reveal(self):
+        if self.Cards != []:
+            self.Reveal = self.Cards[0]
+
+    #Discard top card of Shoal
+    def discard(self):
+        if self.Cards!=[]:
+            self.Cards.pop(0)
+            self.Revealed="None"
+            if self.Cards==[]:
+                self.Top=None
+            else:
+                self.Top=self.Cards[0].Size
+
+#Class for Equipment cards (Rods, Reels, Supply, and Dink)
+class EquipmentCard:
+    def __init__(self, Type:str, Name:str, Text:str):
+        if Type not in ["Rod", "Reel", "Supply", "Dink"]:
+            raise ValueError("Invalid Equipment card Type")
+        self.Type=Type
+        self.Name = Name
+        self.Ability=Text
+
+    def inspect(self):
+        print(self.Type)
+        print(self.Name+": "+self.Text)
+
+#Class for decks of Equipment Cards
+class EquipmentDeck:
+    def __init__(self, Cards:list):
+        for i in Cards:
+            if type(i) is not EquipmentCard:
+                raise ValueError("Equipment Deck must contain only EquipmentCard")
+        
+        self.Cards=Cards
+
+    #for shuffling decks when cards are returned to them
+    def shuffle(self, added=None):
+        if type(added) is EquipmentCard:
+            self.Cards.append(added)
+        rd.shuffle(self.Cards)
+
+#Class for the Bag of Tackle Dice
+class DiceBag:
+    def __init__(self, Dicelist:list):
+        for i in Dicelist:
+            if type(i) is not Dice:
+                raise ValueError("DiceBag must contain only Dice")
+
+        self.Dice=Dicelist
+
+    def shuffle(self, added=None):
+        if type(added) is Dice:
+            self.Dice.append(added)
+
+        rd.shuffle(self.Dice)
+
+    def bestdeal(self, Players:int):
+        reds = [i for i in self.Dice if i.Type=="Red"]
+        greens = [i for i in self.Dice if i.Type=="Green"]
+        blues = [i for i in self.Dice if i.Type=="Blue"]
+        color = ""
+        if len(reds)>=Players:
+            self.Dice = reds+greens+blues
+            color = "Red"
+        elif len(greens)>=Players:
+            self.Dice = greens+blues+reds
+            color = "Green"
+        elif len(blues)>=Players:
+            self.Dice = blues+reds+greens
+            color = "Blue"
+        else:
+            return False
+        print("All players get a "+color+" die.")
+        return True
+            
+
+#Class for Can of Worms cards.
+class CanofWorms:
+    def __init__(self, FaceUp:bool):
+        self.FaceUp=FaceUp
+        self.Text = self.gettext
+
+    def gettext(self):
+        if self.FaceUp:
+            return "FLIP: Peek at one Fish, put it back on the top or bottom of the Shoal."
+        else:
+            return "Make Port: FLIP"   
+
+    def flip(self):
+        self.FaceUp = not self.FaceUp
+        self.Text = self.gettext()
+
+#Class for Lifeboat cards.
+class LifeBoat:
+    def __init__(self, FaceUp:bool):
+        self.FaceUp = FaceUp
+        self.Text = self.gettext()
+
+    def gettext(self):
+        if self.FaceUp:
+            return "FLIP: Make Port from Sea"
+        else:
+            return "Monstrous Regret (10): Does not count as a regret card"
+
+    def flip(self):
+        self.FaceUp = not self.FaceUp
+        self.Text = self.gettext()
+
+#Class for Players
+class Player:
+    def __init__(self, Name:str, Type:str):
+        #Name of Player
+        self.Name = Name
+        #Type of Player (Human/Bot)
+        self.Type = Type
+        #Troph spots for Mounting fish (3x, 2x, 2x)
+        self.Trophies = [None,None,None]
+        #Hand
+        self.Hand = {"Fish":[], "Rod":[], "Reel":[], "Supply":[], "Dink":[]}
+        #Displayed Cards
+        self.Displayed = []
+        #Regret cards (by Value)
+        self.Regrets = []
+        #How many fishbucks player has
+        self.Fishbucks = 0
+        #Rod and Reel equiped
+        self.Rod = None
+        self.Reel = None
+        #Dice pools
+        self.FreshDice = []
+        self.SpentDice = [Dice("Player", 1) for i in [0,1,2]]
+        #Player Location & Depth
+        self.Location = "Sea"
+        self.Depth = 1
+        #Do they have the Life Preserver
+        self.LifePreserver=False
+        #Special Cards
+        self.CanofWorms = CanofWorms(True)
+        self.LifeBoat = LifeBoat(True)
+
+    #How many regret cards do they have
+    def RegretCards(self):
+        return len(self.Regrets)
+
+    #How many dice can they have in their fresh pool
+    def MaxDice(self):
+        val=4
+        NumRegrets = self.RegretCards()
+        if NumRegrets>12:
+            val=8
+        elif NumRegrets>=4:
+            val= 3 + (-(-NumRegrets//3))
+        elif NumRegrets:
+            val+=1
+        return val
+
+    #Total value of their fresh pool
+    def FreshDiceValue(self):
+        return sum(list(map(lambda die: die.Value, self.FreshDice)))
+
+    #What Bonus do they get for Fair/Foul Fish sale/points
+    def ValueBonus(self, Type:str):
+        NumRegrets = self.RegretCards(self)
+        if NumRegrets == 0:
+            val = 2 if Type=="Fair" else -2
+        elif NumRegrets<4:
+            val = 1 if Type=="Fair" else -1
+        elif NumRegrets<7:
+            val = 1 if Type=="Fair" else 0
+        elif NumRegrets<10:
+            val = 0 if Type=="Fair" else 1
+        elif NumRegrets<13:
+            val = -1 if Type=="Fair" else 1
+        else:
+            val = -2 if Type=="Fair" else 2
+        return val
+
+    #Function to Mount a Fish to a trophy position
+    def mount(self, fish:FishCard, place:int):
+        if place>2 or place<0:
+            print("InValid Mount Location")
+        elif self.Trophies[place]!=None:
+            print("There is already a fish mounted there")
+        else:
+            self.Trophies[place] = fish
+
+    #Reel in at start of turn
+    def reelin(self):
+        if self.Location=="Sea" and self.Depth>1:
+            self.Depth -= 1
+
+    #Muster courage, rolls all spent dice
+    def mustercourage(self):
+        for i in self.SpentDice:
+            i.roll()
+
+    #Gain fishbucks
+    def gainfishbucks(self, num:int):
+        self.Fishbucks = min(10, self.Fishbucks+num)
+    
+
+fishCards = [
+    FishCard("Tiger Shark", 5, 3, "Large", "Fair", "", "", "Discard 1 small Fish.", "Increment 2", 1),
+    FishCard("Filefish", 1, 1 , "Small", "Fair", "", "", "", "Increment OR Randomly Discard 1 Regret", 1),
+    FishCard("Day Octopus", 3, 2, "Middling", "Fair", "Must be caught with exactly 1 die.", "","", "Increment and Dicard 1 Regret", 1),
+    FishCard("Payara", 3, 2, "Middling", "Fair", "", "","","Increment 2 and Randomly Discard 1 Regret", 1),
+    FishCard("Triggerfish", 1, 1, "Small", "Fair", "", "", "", "Increment OR Randomly Discard 1 Regret", 1),
+    FishCard("Pram", 0, 1, "Middling", "Foul", "", "All players Draw 1 Regret", "", "", 1),
+    FishCard("Sunfish", 4, 2, "Large", "Fair", "", "All Players at Sea Discard 1 Regret", "", "", 1),
+    FishCard("Eyefish", 0, 1 , "Small", "Foul", "", "", "Draw 1 Regret and Peek at 1 Fish", "Refresh 2 and Draw 2 Regrets", 1),
+    FishCard("Flying Gurnard", 1 , 1, "Small", "Fair", "", "", "", "Increment 1 or Randomly Discard 1 Regret", 1),
+    FishCard("Barracuda", 4, 3, "Middling", "Fair", "", "", "", "Increment and Randomly Discard 2 Regrets", 1),
+    FishCard("Man O' War", 1, 0, "Small", "Fair", "", "Give this to another player of your choice", "", "", 1),
+    FishCard("Ghoul Ray", 2, 2, "Middling", "Foul", "", "", "Draw 1 Regret", "Refresh 2 and Draw 2 Regrets", 1),
+    FishCard("Corpse", 1, 2, "Middling", "Foul", "", "All Players Draw 1 Regret", "", "Refresh 2 and Draw 3 Regrets", 1),
+    FishCard("Osteofish", 0, 0, "Small", "Foul", "", "", "Draw 1 Regret", "", 1),
+    FishCard("Halley's Folly", 4, 4, "Large", "Foul", "", "All Players Draw 1 Regret", "", "Refresh 2 and Draw 2 Regrets", 1),
+    FishCard("Striped Marlin", 5, 4, "Large", "Fair", "", "Discard 1 Regret", "", "Increment 2 and Discard 2 Regrets", 1),
+    FishCard("Scrat", 3, 3, "Middling", "Foul", "", "If you do not catch Scrat, give it to the next player.", "", "Refresh 2 and Draw 2 Regrets", 1),
+    FishCard("Foot", 0, 0, "Small", "Foul", "", "All Players Draw 1 Regret", "", "Refresh and Draw 1 Regret", 1),
+    FishCard("Sockeye Salmon", 1, 1, "Middling", "Fair", "", "", "", "Increment OR Randomly Discard 1 Regret", 1),
+    FishCard("Black Seabass", 2, 1, "Middling", "Fair", "", "", "", "Increment and Discard 1 Regret", 1),
+    FishCard("Misery Stalker", 2, 0, "Large", "Foul", "", "Give this to the player with the most Regrets. If tied, discard instead.", "", "", 1),
+    FishCard("Black Scabbardfish", 3, 2, "Middling", "Fair", "", "", "", "Increment and Discard 1 Regret", 1),
+    FishCard("Cutthroat Trout", 1, 1 ,"Small", "Fair", "", "", "", "Increment OR Randomly Discard 1 Regret", 1),
+    FishCard("Sheepshead", 2, 1, "Middling", "Fair", "", "", "", "Increment and Discard 1 Regret",1),
+    FishCard("Fugu", 3,3, "Small", "Fair", "", "Difficulty is 2 this turn only.", "", "COIN {HEADS Discard 3 Regrets} {TAILS Draw 1 Regret}", 1),
+    FishCard("Geist", 0, 0, "Small", "Fair", "", "", "Draw 1 Regret", "Refresh and Draw 1 Regret", 1),
+    FishCard("Tidal Trafficker", 0, 0, "Middling", "Foul", "", "Draw 1 Regret and Take the top card of the Supplies Deck. Discard this card.", "", "", 1),
+    FishCard("Tumorous Fish", 2, 2 ,"Middling", "Foul", "", "", "Draw 1 Regret", "Refresh 2 and Draw 2 Regrets", 1),
+    FishCard("Flounder", 2, 2, "Small", "Fair", "", "", "", "Increment OR Randomly Discard 1 Regret", 1),
+    FishCard("Coelacanth", 4, 2, "Large", "Fair", "", "", "", "Increment 2 and Randomly Discard 1 Regret", 1),
+    FishCard("Cax", 3, 3, "Large", "Foul", "", "All other players Draw 1 Regret", "", "Refresh 2 and Draw 2 Regrets", 1),
+    FishCard("Manta Ray", 4, 3, "Large", "Fair", "", "All players at Sea Discard 1 Regret", "", "", 1),
+    FishCard("Hammerhead Shark", 5, 3, "Large", "Fair", "", "", "Discard 1 small Fish", "Increment 2", 1),
+    FishCard("Parasitic Larvae", 1, 0, "Large", "Foul", "Display in front of you, whenever you draw Regret cards, draw one more.", "Catch automatically", "", "", 1),
+    FishCard("Swordfish", 5, 4, "Large", "Fair", "", "", "Discard 1 Regret", "Increment 2 and Discard 1 Regret", 1),
+    FishCard("Lionfish", 1 ,1, "Small", "Fair", "", "Reroll one of your fresh dice.", "", "Increment and Discard 1 Regret", 1),
+    FishCard("Whiptail Stingray", 4, 3, "Middling", "Fair", "", "Reroll one of your fresh dice.", "", "Increment 2 an Discard 1 Regret", 1),
+    FishCard("Goliath Grouper", 4, 2, "Large", "Fair", "", "", "", "Increment 2 and Discard 1 Regret", 1),
+    FishCard("Mahi-Mahi", 2, 1, "Middling", "Fair", "", "", "", "Increment 2 and Randomly Discard 2 Regrets", 1),
+
+    FishCard("Amulet of Agartha", 0, 3, "Small", "Foul", "Display in front of you. Take the Omen Die and treat it as one of your player dice.", "", "Draw 3 Regrets", "", 2),
+    FishCard("Dunkleosteus", 6, 5, "Large", "Foul", "", "", "Draw 1 Regret and Discard the top Fish of all Shoals.", "", 2),
+    FishCard("Rotfish", 3, 2, "Small", "Foul", "", "", "Draw 1 Regret and Flip your Can of Worms", "Refresh and Draw 1 Regret and Flip your Can of Worms", 2),
+    FishCard("Midas Devil", 3, 3, "Small", "Foul", "", "", "COIN {HEADS Gain 3 Fishbucks} {TAILS All other players gain 1 Fishbuck}", "", 2),
+    FishCard("Mermaid", 4, 4, "Middling", "Foul", "", "", "Draw 1 Regret and Peek at 2 Fish.", "Refresh 2 and Draw 1 Regret and Peek at 2 Fish.", 2),
+    FishCard("Colossal Squid", 3, 0, "Large", "Fair", "Display face up in front of you. You can only fish in the coloumn where you caught this.", "Catch Automatically.", "", "", 2),
+    FishCard("Remora", 2, 1 ,"Small", "Fair", "", "Reveal a Shark from your hand to catch this automatically.", "", "Increment 2", 2),
+    FishCard("Sub Matriarch", 6, 2, "Large", "Foul", "Costs 1 more to catcj for each Fish in your hand", "", "", "", 2),
+    FishCard("Siren", 5, 3, "Middling", "Foul", "", "All players at Sea may Draw 1 Regret and move to Depth 2.", "", "", 2),
+    FishCard("Great White Shark", 6, 4, "Large", "Fair", "", "All players discard 1 small Fish.", "", "", 2),
+    FishCard("Cruachan Spawn", 5, 4, "Large", "Foul", "", "", "COIN {HEADS All other players Draw 2 Regrets} {TAILS Draw 4 Regrets}", "", 2),
+    FishCard("Bathyphysa Conifera", 2, 0, "Small", "Fair", "", "Give this to another player of your choice.", "", "", 2),
+    FishCard("Humpback Whale", 0, 0, "Large", "Fair", "", "All players Discard 2 Regrets and Increment. Discard Humpback Whale. You may perform another action.", "", "", 2),
+    FishCard("Green Moray", 3, 2, "Middling", "Fair", "Must be caught with exactly one die.", "", "", "Increment 2", 2),
+    FishCard("Grief Lurker", 3, 0, "Large", "Foul", "", "Give this to the player with the most Regrets. If tied, discard instead.", "", "", 2),
+    FishCard("Iron Coffin", 0, 0, "Middling", "Foul", "Display face up in front of you. At any time, you may offer up to two of your Regret cards to another player. If they accept, they may Refresh.", "", "Draw 2 Regrets", "", 2),
+    FishCard("Whispering Skull", 0, 2, "Small", "Foul", "Display face up in front of you. Once per turn you may peek at a Fish of your choice.", "", "Draw 2 Regrets", "", 2),
+    FishCard("Psychic Interloper", 3, 2, "Small", "Foul", "", "", "", "Draw Regrets equal to the number of players, look at them, and give one to each player.", 2),
+    FishCard("Halibut", 3, 2, "Middling", "Fair", "", "", "", "Increment 2 and Discard 2 Regrets", 2),
+    FishCard("Bubo", 3, 3, "Middling", "Foul", "", "All players Draw 1 Regret", "", "Refresh and Increment", 2),
+    FishCard("Fried Egg Jellyfish", 2, 1, "Small", "Fair", "", "Reroll one of your fresh dice.", "", "", 2),
+    FishCard("Giant Octopus", 6, 4, "Large", "Fair", "Must be caught with exactly 2 dice.", "", "", "Increment 4 and Discard 1 Regret", 2),
+    FishCard("Stye Eel", 3, 3, "Small", "Foul", "Must be caught with exactly 1 dice.", "", "Draw 1 Regret and Peek at 1 Fish.", "Draw 1 Regret and Peek at 2 Fish.", 2),
+    FishCard("Brittle Lung", 7, 5, "Large", "Foul", "Must be caught with exactly 3 dice.", "Draw 1 Regret. If you don't catch Brittle Lung, discard it.", "", "", 2),
+    FishCard("Stoor Worm", 7, 5, "Large", "Foul", "", "", "Discard an item. All other players Draw 1 Regret", "", 2),
+    FishCard("Box Jellyfish", 3, 2, "Middling", "Fair", "", "Reroll one of your fresh dice.", "", "", 2),
+    FishCard("Bluefin Tuna", 5, 3, "Large", "Fair", "", "", "All players Discard 1 Regret", "Increment 3 and Discard 2 Regrets", 2),
+    FishCard("Northern Stargazer", 3, 2, "Small", "Fair", "", "If you don't catch Northern Stargazer, shuffle it into this Shoal.", "", "", 2),
+    FishCard("Monkfish", 4, 3, "Middling", "Fair", "", "", "", "Increment 2 and Discard 2 Regrets", 2),
+    FishCard("Lamprey", 2,1, "Small", "Fair", "", "Reveal a large Fish from your hand to catch automatically.", "", "Increment 2", 2),
+    FishCard("Deep Dealer", 0, 0, "Middling", "Foul", "", "Draw 2 Regrets and Take the top two cards of the Supplies Deck. Dicard this card.", "", "", 2),
+    FishCard("Porcupine Fish", 4, 3, "Small", "Fair", "", "Difficulty is 2 for this turn only.", "", "COIN {HEADS Discard 4 Regrets} {TAILS Draw 2 Regrets}", 2),
+    FishCard("Sarcastic Fringehead", 3, 2, "Small", "Fair", "", "", "", "Increment 2", 2),
+    FishCard("Sea Monkey", 5, 4, "Middling", "Foul", "", "", "COIN {HEADS Give 1 of your Regrets to each player.} {TAILS Each player gives you one of their Regrets.}", "", 2),
+    FishCard("Orca", 0, 3, "Large", "Fair", "Display face up in front of you. All Foul Fish cost 1 less to catch.", "", "", "", 2),
+    FishCard("Frilled Shark", 4, 2, "Middling", "Fair", "", "", "Discard 1 small Fish.", "Increment 2", 2),
+    FishCard("The Mollusk", 4, 3, "Middling", "Foul", "", "Reveal all Fish in this coloumn.", "", "Draw 10 Regrets and Discard 8 Regrets", 2),
+    FishCard("Spider Crab", 4, 3, "Middling", "Fair", "", "", "", "Increment 2 and Discard 2 Regrets", 2),
+    FishCard("Bowel Angel", 5, 4, "Middling", "Foul", "", "All players Draw 1 Regret", "", "Refresh 2 and Draw 3 Regrets", 2),
+
+    FishCard("The Plug", 0, 0, "Large", "Foul", "Display face up on the table. At the start of every player's turn, discard the top-leftmost Fish in the Sea.", "", "", "", 3),
+    FishCard("Goblin Shark", 6, 4, "Middling", "Fair", "", "", "Discard 1 small Fish.", "", 3),
+    FishCard("No Face", 5, 3, "Middling", "Foul", "Reveal 'Two Face' from your hand to catch this automatically.", "", "Draw 2 Regrets", "", 3),
+    FishCard("Gloom Orphan", 5, 0, "Large", "Foul", "Display Face up in front of you. Any time you draw Regret cards, draw one more. You may only fish in the coloumn where you caught this.", "Catch Automatically.", "", "", 3),
+    FishCard("Bathyal Queen", 7 ,5, "Middling", "Foul", "", "", "Draw 2 Regrets and Reveal any number of Fish in any order.", "", 3),
+    FishCard("Mermer", 6, 5, "Small", "Foul", "", "Difficulty is 3 for this turn only.", "", "COIN {HEADS Discard 5 Regrets} {TAILS Draw 4 Regrets}", 3),
+    FishCard("Phantom Jellyfish", 6, 4, "Large", "Fair", "", "Reveal one of your fresh dice.", "", "", 3),
+    FishCard("Gulper Eel", 6, 4, "Middling", "Fair", "Must be caught with exactly 2 dice.", "", "", "", 3),
+    FishCard("Slitmouth", 5, 4, "Small", "Foul", "", "", "Draw 2 Regrets and Increment", "Refresh 2 and Draw 2 Regrets", 3),
+    FishCard("Magnapinna Squid", 7, 6, "Large", "Fair", "", "", "", "", 3),
+    FishCard("Lanternfish", 4, 3, "Small", "Fair", "", "Peek at the Fish under this one.", "", "Increment 2", 3),
+    FishCard("Giant Isopod", 6, 6, "Large", "Fair", "You may discard a large Fish to catch this automatically.", "", "", "", 3),
+    FishCard("Skitterfish", 5, 4, "Small", "Foul", "", "If you don't catch Skitterfin, give it to the previous player.", "", "Refresh 2 and Increment 2", 3),
+    FishCard("Barreleye", 3, 2, "Small", "Fair", "", "Peek at the fish at Depth 2 in this Coloumn.", "", "Increment 2", 3),
+    FishCard("Kraken", 9, 7, "Large", "Foul", "Must be caught with exactly 3 dice.", "Draw 3 Regrets and All other players Draw 1 Regret", "", "", 3),
+    FishCard("Kelpie", 8, 6, "Large", "Foul", "", "All players at Sea Draw 1 Regret", "", "", 3),
+    FishCard("Rocabarraigh Denizen", 8, 6, "Large", "Fair", "", "", "Draw 2 Regrets and all other players Draw 1 Regret", "", 3),
+    FishCard("Eversquid", 2, 4, "Middling", "Foul", "Display face up in front of you. All Fair Fish cost 1 less to catch.", "", "Draw 2 Regrets", "", 3),
+    FishCard("Pustor", 5, 3, "Small", "Foul", "", "", "COIN {HEADS All other players Draw 1 Regret} {TAILS Draw 3 Regrets}", "", 3),
+    FishCard("Hollow Earth Infant", 9, 8, "Large", "Foul", "", "Draw 3 Regrets and All other players Draw 1 Regret", "Discard the top 3 Fish of every Shoal.", "", 3),
+    FishCard("Bride of the Sea", 6, 4, "Middling", "Foul", "", "", "COIN {HEADS ALL players Discard 2 Regrets} {TAILS All players Draw 2 Regrets}", "", 3),
+    FishCard("Whale of Rocabarraigh", 0, 0 ,"Large", "Foul", "", "All players Draw 2 Regrets and Discard 1 item. Discard this card. Take another action.", "", "", 3),
+    FishCard("Trauma Leech", 4 ,0, "Large", "Foul", "", "Give this to the player with the most Regrets. If tied, discard this.", "", "", 3),
+    FishCard("Oarfish", 6, 5, "Middling", "Fair", "", "All players Discard 1 Regret", "", "", 3),
+    FishCard("Varicolla", 5, 4, "Small", "Foul", "", "", "Draw 2 Regrets and Refresh", "Refresh 2 and Draw 2 Regrets", 3),
+    FishCard("Benthic Slug", 4, 2, "Small", "Foul", "", "", "Draw 1 Regret and Flip your Can of Worms.", "Refresh 2 and Draw 2 Regrets", 3),
+    FishCard("Aphotic Asp", 5, 3, "Small", "Foul", "", "", "Draw 1 Regret", "Refresh 2 and Draw 2 Regrets", 3,),
+    FishCard("Mass of Eyes", 7, 4, "Large", "Foul", "", "Draw 3 Regrets and Peel at 3 Fish", "", "Draw 3 Regrets and Refresh 2 and Peek at 3 Fish.", 3 ),
+    FishCard("Deepworm", 5, 3, "Small", "Foul", "", "", "Draw 1 Regret and Flip your Can of Worms", "Refresh 2 and Draw 2 Regrets", 3),
+    FishCard("Writhing Mass", 7, 5, "Middling", "Foul", "", "Reroll one of your fresh dice. All players Draw 1 Regret", "", "", 3),
+    FishCard("Sea Bishop", 6, 4, "Middling", "Foul", "", "", "COIN {HEADS Gain 4 Fishbucks} {TAILS All other players Gain 2 Fishbucks}", "", 3),
+    FishCard("Anglerfish", 4, 3, "Small", "Fair", "", "", "Peek at the Fish under this one. You may choose to reveal it.", "Increment 2", 3),
+    FishCard("Human", 6, 4, "Middling", "Foul", "", "All players Draw 1 Regret", "", "Refresh 3 and Draw 3 Regrets", 3),
+    FishCard("Two Face", 5, 3, "Middling", "Foul", "Reveal No Face from your hand to catch this automatically.", "", "Draw 2 Regrets", "", 3),
+    FishCard("Abyssal Colony", 3, 0, "Small", "Foul", "", "Give this to another player of your choice.", "", "", 3),
+    FishCard("Hagfish", 3, 2, "Small", "Fair", "Must be caught with exactly one die.", "", "", "Increment 2", 3),
+    FishCard("Treasure Chest", 0, 5, "Large", "Fair", "", "", "Discard 3 Regrets and gain 8 Fishbucks and Take the top 3 cards of the supply deck. Discard Treasure Chest.", "", 3),
+    FishCard("Abyssal Star", 6, 3, "Middling", "Foul", "", "", "Draw 2 Regrets and Peek at one row or coloumn", "", 3),
+    FishCard("Profound Peddler", 0, 0, "Middling", "Foul", "", "Draw 3 Regrets an Take the top three cards of the Supplies Deck. Discard this card.", "", "", 3)
+]
+
+rodCards =[
+    EquipmentCard("Rod", "Split Bamboo Pole", "Small Fish cost 1 less to catch."),
+    EquipmentCard("Rod", "Wood and Brass Rod", "Middling Fish cost 1 less to catch."),
+    EquipmentCard("Rod", "Trolling Rod", "Large Fish cost 1 less to catch."),
+    EquipmentCard("Rod", "Rod of Fortune", "Fair Fish cost 1 less to catch."),
+    EquipmentCard("Rod", "Narwhal Rod", "All Fish cost 1 less to catch."),
+    EquipmentCard("Rod", "Rod of the Infinite", "When you cast, you may discard a dink to peek at the top 3 Fish of the Shoal and place them back in any order, before revealing the top fish."),
+    EquipmentCard("Rod", "Rod of Manchineel", "Foul Fish cost 1 less to catch."),
+    EquipmentCard("Rod", "Rod of the Dead", "Ignore REVEAL abilities on Fish you Reveal."),
+    EquipmentCard("Rod", "Rod of the Deep", "When you cast, peek at the top 2 Fish of the Shoal and place them back in any order. Reveal the top Fish."),
+    EquipmentCard("Rod", "Lucky Pole", "Your first Fish each Day costs 2 less to catch.")
+]
+
+reelCards =[
+    EquipmentCard("Reel", "Reel of the Deep", "Once per day, if you are at Sea, you may place your boat at Depth 2."),
+    EquipmentCard("Reel", "Solid Brass Reel", "Once per day, you may reroll any number of your fresh dice."),
+    EquipmentCard("Reel","Reel of Fortune", "Once per day, you may reroll all your fresh until they each have a value greater than 1."),
+    EquipmentCard("Reel", "Wood and Brass Reel", "Once per day, you may reroll up to 2 of your Fresh dice."),
+    EquipmentCard("Reel", "Centerpin Reel", "When you would draw a Dink card, draw 3 instead."),
+    EquipmentCard("Reel", "Manifold Reel", "Once per day, you may set any 2 Fresh dice to their highest Value."),
+    EquipmentCard("Reel", "Reel of the Infinite", "Once per day, if you are at Sea, you may move your boat down 1 Depth."),
+    EquipmentCard("Reel", "Abyssal Reel", "Once per day, you may set any 3 Fresh dice to their highest Value."),
+    EquipmentCard("Reel", "Stop Latch", "Once per day, you may set any one Fresh die to it's highest Value."),
+    EquipmentCard("Reel", "Bone Wheel", "Retain unspent points on dice.")
+]
+
+supplyCards =[
+    EquipmentCard("Supply", "Restless Stone", "DISCARD: Draw 2 Regrets and Refresh 3"),
+    EquipmentCard("Supply", "Book of the Deep", "DISCARD: Draw 1 Regret and Peek at one row."),
+    EquipmentCard("Supply", "Halley's Diving Bell", "DISCARD: Move your boat down 1 Depth."),
+    EquipmentCard("Supply", "Absinthe", "DISCARD: Randomly Discard 5 Regrets"),
+    EquipmentCard("Supply", "Mermaid Eyes", "DISCARD: Peek at 2 Fish."),
+    EquipmentCard("Supply", "Claw Hammer", "DISCARD: Use only at Port. Return all your mounted Fish to your hand."),
+    EquipmentCard("Supply", "Black Tea", "DISCARD: Discard 1 Regret"),
+    EquipmentCard("Supply", "Cask Ale", "DISCARD: Discard 2 Regrets"),
+    EquipmentCard("Supply", "Barbadian Rum", "DISCARD: Discard 3 Regrets"),
+    EquipmentCard("Supply", "Cloche", "You may mount a small Fish on this card. At the end of the game, if you have the highest Regret Value, dicard it. Otherwise, double it's Value."),
+    EquipmentCard("Supply", "Jar of Leeches", "DISCARD: Reduce a Fish difficulty by 4"),
+    EquipmentCard("Supply", "Moonshine", "DISCARD: Randomly Discard 4 Regrets."),
+    EquipmentCard("Supply", "Bag of Maggots", "DISCARD: Reduce a Fish difficulty by 2"),
+    EquipmentCard("Supply", "Sea Monkey's Paw", "DISCARD: Draw 1 Regret and Refresh 2"),
+    EquipmentCard("Supply", "Bucket of Chum", "DISCARD: Draw 3 Regrets and Reduce a Fish difficulty to 0"),
+    EquipmentCard("Supply", "Diving Lantern", "DISCARD: Reveal one Coloumn in any order."),
+    EquipmentCard("Supply", "Heart of the Fathoms", "DISCARD: Reveal all Fish in any order."),
+    EquipmentCard("Supply", "Curious Spyglass", "DISCARD: Peek at on coloumn."),
+    EquipmentCard("Supply", "Scotch Egg", "DISCARD: Refresh"),
+    EquipmentCard("Supply", "Cullen Skink", "DISCARD: Refresh 2"),
+]
+
+dinkCards =[
+    EquipmentCard("Dink", "Scad", "DISCARD: Reduce a Fish Difficulty by 1"),
+    EquipmentCard("Dink", "Fish Head", "DISCARD: Reduce a Fish Difficulty by 1"),
+    EquipmentCard("Dink", "Ballyhoo", "DISCARD: Reduce a Fish Difficulty by 1"),
+    EquipmentCard("Dink", "Pinfish", "DISCARD: Reduce a Fish Difficulty by 1"),
+    EquipmentCard("Dink", "Moon Jellyfish", "DISCARD: Reduce a Fish Difficulty by 1"),
+    EquipmentCard("Dink", "Toe", "DISCARD: Reduce a Fish Difficulty by 1"),
+    EquipmentCard("Dink", "Whitebait", "DISCARD: Reduce a Fish Difficulty by 1"),
+    EquipmentCard("Dink", "Finger", "DISCARD: Reduce a Fish Difficulty by 1"),
+    EquipmentCard("Dink", " Shrimp", "DISCARD: Reduce a Fish Difficulty by 1"),
+    EquipmentCard("Dink", "Crab", "DISCARD: Reduce a Fish Difficulty by 2"),
+    EquipmentCard("Dink", "Eel", "DISCARD: Reduce a Fish Difficulty by 2"),
+    EquipmentCard("Dink", "Ear", "DISCARD: Reduce a Fish Difficulty by 1 OR Reduce a Shop cost by 1"),
+    EquipmentCard("Dink", "Locket", "DISCARD: Reduce a Shop cost by 1"),
+    EquipmentCard("Dink", "Pocket Watch", "DISCARD: Reduce a Shop cost by 1"),
+    EquipmentCard("Dink", "Tire", "DISCARD: Reduce a Shop cost by 1"),
+    EquipmentCard("Dink", "Wallet", "DISCARD: Reduce a Shop cost by 1"),
+    EquipmentCard("Dink", "Doll Head", "DISCARD: Reduce a Shop cost by 1"),
+    EquipmentCard("Dink", "Bearer Bond", "DISCARD: Reduce a Shop cost by 2"),
+    EquipmentCard("Dink", "Pearl", "DISCARD: Reduce a Shop cost by 2"),
+    EquipmentCard("Dink", "Sea Glass", "DISCARD: Discard 1 Regret"),
+    EquipmentCard("Dink", "Message in a Bottle", "DISCARD: Discard 1 Regret"),
+    EquipmentCard("Dink", "Odd Ring", "DISCARD: Draw 2 Regrets"),
+    EquipmentCard("Dink", "Syringe", "DISCARD: Draw 2 Regrets"),
+    EquipmentCard("Dink", "Old Boot", "No effect, but act like you got something good."),
+    EquipmentCard("Dink", "Clump of Seaweed", "No effect, but hang in there. You'll be okay."),
+]
+
+
+def showDay(daynum:int):
+    print("New Day: " + ["Start", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][daynum])
+
+
+
+def humanChooseFreshDice(player:Player):
+    if player.FreshDice !=[]:
+        i=0
+        print("Fresh Dice:")
+        for die in player.FreshDice:
+            print(i, ":")
+            die.inspect()
+            i+=1
+        chosen = False
+        while not chosen:
+            freshdiceReroll = list(map(int, input("Choose Fresh Dice to Reroll:").split()))
+            freshdiceReroll = sorted(list(set(freshdiceReroll)), reverse=True)
+            chosen=True
+            if freshdiceReroll[-1]<0 or freshdiceReroll[0]>len(player.FreshDice):
+                chosen=False
+                print("Invalid dice chosen")
+                break
+        for die in freshdiceReroll:
+            player.SpentDice.append(player.FreshDice.pop(die))
+    player.mustercourage()
+    i=0
+    print("Spent Dice")
+    for die in player.SpentDice:
+        print(i, ":")
+        die.inspect()
+        i+=1
+    NewDiceAvailable = player.MaxDice() - len(player.FreshDice)
+    chosen = False
+    while not chosen:
+        rolleddice = list(map(int, input("Choose " + str(NewDiceAvailable) +" Spent Dice to move to your Fresh Dice Pool: ").split()))
+        rolleddice = sorted(list(set(rolleddice)), reverse=True)
+        chosen=True
+        if rolleddice[-1] <0 or rolleddice[0]>len(player.SpentDice):
+            chosen=False
+            print("Invalid dice chosen")
+            break
+    for die in rolleddice:
+        player.FreshDice.append(player.SpentDice.pop(die))
+    
+def humanChooseLifePreserverRecipient(numberofplayers:int, player:Player, players:list):
+    out = ""
+    i=0
+    for other in players:
+        if other is player:
+            i+=1
+        else:
+            out += str(i) +": " + other.Name + ", "
+            i+=1
+
+    out = out[:-2]
+    print(out)
+    chosen = int(input("You have the highest Fresh Dice Total. Choose another player to receive the Life Preserver:"))
+    for i in range(numberofplayers):
+        if i==chosen:
+            players[i].LifePreserver = True
+            print(player.Name + " gives " + game.Players[i].Name + " the Life Preserver.")
+        else:
+            players[i].LifePreserver = False
+
+def humanSetBearings(player:Player):
+    if player.Type == "Human":
+        chosen = input("Return to Port? y/n: ")
+        if chosen == "y":
+            player.Location = "Port"
+
+def humanEquip(player:Player, equipmenttype:str):
+    equipmentAvailable = player.Hand[equipmenttype]
+    out = "" 
+    i= -1
+    for card in equipmentAvailable:
+        i+=1
+        out+= str(i) + ": " + card.Name + ", "
+    out = out[:-2]
+    print(out)
+    chosen = input("Choose " + equipmenttype + " to Equip:")
+    chosen = int(chosen)
+    exec("player." + equipmenttype + " = chosen")
+
+
+#Current Active Player Types
+activeTypes = ["Human"] 
+
+def chooseFreshDice(player:Player):
+    if player.Type == "Human":
+        humanChooseFreshDice(player)
+
+def chooseLifePreserverRecipient(numberofplayers:int, player:Player, players:list):
+    if player.Type == "Human":
+        humanChooseLifePreserverRecipient(numberofplayers, player, players)
+
+def setBearings(player:Player):
+    if player.Location == "Port":
+        player.Location="Sea"
+        player.Depth = 1
+    elif player.Type == "Human":
+        humanSetBearings(player)
+    
+def Equip(player:Player):
+    if player.Type == "Human":
+        if player.Hand["Rod"] != []:
+            humanEquip(player, "Rod")
+        if player.Hand["Reel"] != []:
+            humanEquip(player, "Reel")
+
+
+#Class for a game state
+class Game:
+    def __init__(self, Players:int, PlayerTypes:list, PlayerNames:list):
+        if Players>5 or Players<2:
+            raise ValueError("Invalid number of players: only valid for 2-5")
+        if len(PlayerTypes)!=Players:
+            raise ValueError("PlayerTypes does not contain the right number of players")
+        if len(PlayerNames)> Players:
+            raise ValueError("PlayerNames contains too many names")
+        for i in range(Players):
+            if PlayerTypes[i] not in activeTypes:
+                raise TypeError("PlayerTypes contians an invalid player type")
+
+        self.NumberofPlayers = Players
+        
+        #Generate the Players
+        self.Players = []
+        for i in range(Players):
+            if i<len(PlayerNames):
+                self.Players.append(Player(PlayerNames[i],PlayerTypes[i]))
+            else:
+                self.Players.append(Player(["Alba", "Hugo", "Isla", "Bert", "Fred"][i], PlayerTypes[i]))
+
+        #Generate the Shoals
+        baseshoalLists=[[[],[],[]],[[],[],[]],[[],[],[]]]
+        shuffledFish = fishCards.copy()
+        rd.shuffle(shuffledFish)
+        while len(shuffledFish)>0:
+            tempDepth = shuffledFish[0].Depth -1
+            if len(baseshoalLists[tempDepth][0])<13:
+                baseshoalLists[tempDepth][0].append(shuffledFish.pop(0))
+            elif len(baseshoalLists[tempDepth][1])<13:
+                baseshoalLists[tempDepth][1].append(shuffledFish.pop(0))
+            else:
+                baseshoalLists[tempDepth][2].append(shuffledFish.pop(0))
+        self.Shoals = [[],[],[]]
+        for depth in range(3):
+            for shoal in range(3):
+                self.Shoals[depth].append(Shoal(baseshoalLists[depth][shoal]))
+        
+        #Generate the Equipment card Decks
+        self.Rods = EquipmentDeck(rodCards.copy())
+        self.Rods.shuffle()
+        self.Reels = EquipmentDeck(reelCards.copy())
+        self.Rods.shuffle()
+        self.Supplies = EquipmentDeck(supplyCards.copy())
+        self.Rods.shuffle()
+        self.Dinks = EquipmentDeck(dinkCards.copy())
+        self.Rods.shuffle()
+
+        #Generate the Regrets Deck
+        self.Regrets = [
+            0,0,0,0,0,0,0,0,0,0,
+            1,1,1,1,1,1,1,1,1,1,
+            1,1,1,1,1,1,1,1,1,1,
+            2,2,2,2,2,2,2,2,2,2,
+            2,2,2,2,2,2,2,2,2,2,
+            3,3,3,3,3,3,3,3,3,3
+            ]
+        rd.shuffle(self.Regrets)
+        self.Regrets = self.Regrets[:(Players*10)]
+
+        self.Day = 0
+
+        self.FirstPlayer = rd.choice(range(Players))
+
+        self.DiceBag = DiceBag([Dice("Blue",0) for i in range(9)] + [Dice("Green", 0) for i in range(8)] + [Dice("Red", 0) for i in range(7)])
+        self.DiceBag.shuffle()
+
+
+    def Phase1(self):
+        self.FirstPlayer+=1
+        if self.FirstPlayer == self.NumberofPlayers:
+            self.FirstPlayer = 0
+        print(self.Players[self.FirstPlayer].Name, " is the new first player.")
+
+        self.Day+=1
+        showDay(self.Day)
+        if self.Day == 3 or self.Day==5:
+            print("All Cans of Worms Flipped.")
+            for player in self.Players:
+                if player.CanofWorms.FaceUp==False:
+                    player.CanofWorms.flip()
+        elif self.Day==4:
+            print("Payday! All players gain 3 Fishbucks.")
+            for player in self.Players:
+                player.gain(3)
+        elif self.Day == 6:
+            color = self.DiceBag.bestdeal(self.Players)
+            if color:
+                for player in self.Players:
+                    player.SpentDice.append(self.DiceBag.pop(0))
+            self.DiceBag.shuffle()
+
+        print("Players are reeled in!")
+        for player in self.Players:
+            player.reelin()
+
+    def Phase2(self):
+        #Have players muster courage
+        for player in self.Players:
+            chooseFreshDice(player)
+
+        #Find the Player with the highest total value on their Fresh Dice
+        withHighestScore=-1
+        max= 0 
+        current=self.FirstPlayer
+        for i in range(len(self.Players)):
+            player = self.Players[current]
+            if player.FreshDiceValue()>max:
+                withHighestScore = current
+                max= player.FreshDiceValue()
+                current = (current+1)%self.NumberofPlayers
+
+        withHighestScore=self.Players[withHighestScore]
+
+        #Have the selected player chose who gets the life preserver.
+        chooseLifePreserverRecipient(self.NumberofPlayers, withHighestScore, self.Players)
+
+    def Phase3(self):
+        for player in self.Players:
+            setBearings(player)
+
+        for player in self.Players:
+            Equip(player)
+
